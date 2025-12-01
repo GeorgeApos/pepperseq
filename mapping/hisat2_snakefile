@@ -1,0 +1,143 @@
+"""
+Snakefile for mapping and transcript identification+quantification
+
+Author:
+
+Usage: snakemake -c1 -s hisat2_snakefile
+"""
+
+# Input sample names
+SAMPLES = [
+# NaCL
+# 3h
+"SRR8692588",
+"SRR8692641",
+"SRR8692642",
+# 6h
+"SRR8692587",
+"SRR8692589",
+"SRR8692590",
+# 12 h
+"SRR8692579",
+"SRR8692594",
+"SRR8692644",
+# 24 h
+"SRR8692593",
+"SRR8692616",
+"SRR8692617",
+# 72 h
+#"SRR8692627",
+#"SRR8692611",
+#"SRR8692645",
+
+# Mock
+# 0 h
+#"SRR8692623",
+#"SRR8692624",
+#"SRR8692625",
+# 3 h
+"SRR8692620",
+"SRR8692621",
+"SRR8692622",
+# 6 h
+"SRR8692580",
+"SRR8692618",
+"SRR8692619",
+# 12 h
+"SRR8692599",
+"SRR8692600",
+"SRR8692629",
+# 24 h
+"SRR8692596",
+"SRR8692601",
+"SRR8692602",
+# 72 h
+#"SRR8692595",
+#"SRR8692597",
+#"SRR8692598",
+]
+
+# Sample data directory
+DATA = "/mnt/local_scratch/BIF30806/project/data/GSE132824/"
+# Genome data directory
+GENOME = "/mnt/local_scratch/BIF30806/project/genome/PLAZA/" # Genome place
+
+# Output directory
+OUTDIR = "/lustre/BIF/nobackup/BIF30806/multi_seq/mapping_output/"
+
+rule all:
+    input:
+        #expand(OUTDIR + "{sample}_hisat2.bam.bai", sample=SAMPLES), # not needed in current implementation
+        expand(OUTDIR + "{sample}_hisat2.gtf", sample=SAMPLES)
+
+# Unzip files
+rule unzip:
+    input:
+        r1 = DATA + "{sample}_1.fastq.gz",
+        r2 = DATA + "{sample}_2.fastq.gz",
+    output:
+        o1 = temp(OUTDIR + "{sample}_1.fastq"),
+        o2 = temp(OUTDIR + "{sample}_2.fastq"),
+    shell:
+        """
+        gunzip -c {input.r1} > {output.o1}
+        gunzip -c {input.r2} > {output.o2}
+        """
+
+rule unzip_annotation:
+    input:
+        GENOME + "annotation.all_transcripts.all_features.can.gff3.gz"
+    output:
+        OUTDIR + "annotation.all_transcripts.all_features.can.gff3"
+    shell:
+        "gunzip -c {input} > {output}"
+
+# HISAT2 alignment
+rule hisat2:
+    input:
+        r1 = OUTDIR + "{sample}_1.fastq",
+        r2 = OUTDIR + "{sample}_2.fastq",
+        index = GENOME + "can_all_scaffolds.1.ht2" # index in genome folder
+    output:
+        temp(OUTDIR + "{sample}_hisat2.sam")
+    params:
+        index = GENOME + "can_all_scaffolds" # index stored in genome folder
+    threads: 1
+    shell:
+        """
+        hisat2 -p {threads} -x {params.index} \
+               -1 {input.r1} \
+               -2 {input.r2} \
+               -S {output}
+        """
+# Sort SAM file and make BAM file
+rule sort_sam:
+    input:
+        OUTDIR + "{sample}_hisat2.sam"
+    output:
+        OUTDIR + "{sample}_hisat2.bam"
+    shell:
+        "samtools sort -o {output} {input}"
+
+# Convert BAM to indexed file
+rule index_bam:
+    input:
+        OUTDIR + "{sample}_hisat2.bam"
+    output:
+        OUTDIR + "{sample}_hisat2.bam.bai"
+    shell:
+        "samtools index {input}"
+
+# Stringtie for transcript identification and quantification
+rule stringtie:
+    input:
+        bamfile = OUTDIR + "{sample}_hisat2.bam",
+        annotation = OUTDIR + "annotation.all_transcripts.all_features.can.gff3"
+    output:
+        OUTDIR + "{sample}_hisat2.gtf"
+    params:
+        label = "{sample}"
+    shell:
+        "stringtie -G {input.annotation} -o {output} -l {params.label} {input.bamfile}"
+
+
