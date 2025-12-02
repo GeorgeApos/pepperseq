@@ -1,7 +1,14 @@
 """
-Snakefile for mapping and transcript identification+quantification
+Author: Demian Fluit
+Snakefile for mapping transcripts using HISAT2 and counting with Stringtie.
+The script uses the genome and zipped .fastq transcript files as input.
+First the .fastq files are unzipped. Then HISAT2 is used for mapping the
+paired transcripts to the reference genome. HISAT2 output a SAM file, which
+is sorted and converted to a BAM file. The BAM file is used as input for
+Stringtie for quantification of genes.
 
-Author:
+Input: annotated genome file (.gff3) and zipped transcript files (.fastq)
+Output: sorted BAM with mappings and corresponding GTF file
 
 Usage: snakemake -c1 -s hisat2_snakefile
 """
@@ -26,15 +33,15 @@ SAMPLES = [
 "SRR8692616",
 "SRR8692617",
 # 72 h
-#"SRR8692627",
-#"SRR8692611",
-#"SRR8692645",
+"SRR8692627",
+"SRR8692611",
+"SRR8692645",
 
 # Mock
 # 0 h
-#"SRR8692623",
-#"SRR8692624",
-#"SRR8692625",
+"SRR8692623",
+"SRR8692624",
+"SRR8692625",
 # 3 h
 "SRR8692620",
 "SRR8692621",
@@ -52,9 +59,9 @@ SAMPLES = [
 "SRR8692601",
 "SRR8692602",
 # 72 h
-#"SRR8692595",
-#"SRR8692597",
-#"SRR8692598",
+"SRR8692595",
+"SRR8692597",
+"SRR8692598",
 ]
 
 # Sample data directory
@@ -110,6 +117,7 @@ rule hisat2:
                -2 {input.r2} \
                -S {output}
         """
+
 # Sort SAM file and make BAM file
 rule sort_sam:
     input:
@@ -128,7 +136,7 @@ rule index_bam:
     shell:
         "samtools index {input}"
 
-# Stringtie for transcript identification and quantification
+# Stringtie for transcript quantification
 rule stringtie:
     input:
         bamfile = OUTDIR + "{sample}_hisat2.bam",
@@ -139,5 +147,3 @@ rule stringtie:
         label = "{sample}"
     shell:
         "stringtie -G {input.annotation} -o {output} -l {params.label} {input.bamfile}"
-
-
