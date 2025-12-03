@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """"
 Author: Demian Fluit
-Script for running HISAT2 using a list of input samples
-Usage: python3
-    with ...
+Script for running HISAT2 using a list of input sample names
+Usage: python3 <script_name>
 """
 from pathlib import Path
 from subprocess import run, DEVNULL
