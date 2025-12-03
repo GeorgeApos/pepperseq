@@ -5,17 +5,20 @@ Script for running HISAT2 using a list of input samples
 Usage: python3
     with ...
 """
-from sys import argv
 from pathlib import Path
 from subprocess import run, DEVNULL
 
 def unzip_fastq(sample, data_dir, out_dir):
-    """Function to unzip fastq files with transcript data
+    """Function to unzip the paired fastq files with transcriptome data
 
+    :param sample: str, the sample name
+    :param data_dir: str, the name of the directory with data
+    :param out_dir: str, the name of the output directory
+    :return: the unzipped fastq filenames corresponding to the paired reads
     """
     # Input
     reads1 = sample + "_1.fastq.gz"
-    reads2 = sample + "_1.fastq.gz"
+    reads2 = sample + "_2.fastq.gz"
     r1 = Path(data_dir + reads1)
     r2 = Path(data_dir + reads2)
     # Output
@@ -24,35 +27,33 @@ def unzip_fastq(sample, data_dir, out_dir):
     # Unzip
     run(f"gunzip -c {r1} > {o1}", shell=True)
     run(f"gunzip -c {r2} > {o2}", shell=True)
-
     return o1, o2
 
 def unzip_annotation(genome_dir, out_dir, annotation_file):
-    """Function to unzip annotated genome file
+    """Function to unzip the zipped annotated genome file
 
-    :param genome_dir:
-    :param out_dir:
-    :param annotation_file:
-    :return:
+    :param genome_dir: str, the name of the directory with the genome data
+    :param out_dir: str, the name of the output directory
+    :param annotation_file: str, the name of the file with genome annotation
+    :return: the unzipped filename corresponding to the genome annotation
     """
     genome = Path(genome_dir + annotation_file)
     out_file = Path(out_dir + annotation_file[:-3])
 
     # Unzip
     run(f"gunzip -c {genome} > {out_file}", shell=True)
-
     return out_file
 
 def hisat2(sample, r1, r2, index_prefix, out_dir):
-    """Function to execute HISAT2 for mapping transcripts to a genome
+    """Function to execute HISAT2 for mapping paired transcripts to a genome
 
-    :param sample:
-    :param r1:
-    :param r2:
-    :param index_prefix:
-    :param out_dir:
-    :param   :
-    :return:
+    :param sample: str, the sample name
+    :param r1: path, the path to the unzipped fastq transcriptome for reads 1
+    :param r2: path, the path to the unzipped fastq transcriptome for reads 2
+    :param index_prefix: str, the folder- and filename of the annotation
+    file corresponding to the used genome
+    :param out_dir: str, the name of the output directory
+    :return: the name of the output SAM file with mapped reads
     """
     out_file = Path(out_dir + sample + "_hisat2.sam") # Output SAM file
     threads = 1
@@ -64,10 +65,11 @@ def hisat2(sample, r1, r2, index_prefix, out_dir):
     return out_file
 
 def sam_to_bam(sample, out_dir):
-    """"Function to index SAM and convert to BAM
+    """"Function to index SAM and convert to file to BAM
 
-    :param sample:
-    :return:
+    :param sample: str, the sample name
+    :param out_dir: str, the name of the output directory
+    :return: the filename of the indexed BAM file
     """
     sam = Path(out_dir + f"{sample}_hisat2.sam")
     out_file = Path(out_dir + f"{sample}_hisat2.bam")
@@ -79,8 +81,12 @@ def sam_to_bam(sample, out_dir):
     return out_file
 
 def stringtie(sample, out_dir, annotation):
-    """"
+    """"Function to execute StringTie for read counting
 
+    :param sample: str, the sample name
+    :param out_dir: str, the name of the output directory
+    :param annotation: str, the name of the file with genome annotation
+    :return: the GTF filename
     """
     bam = Path(out_dir + sample + "_hisat2.bam")
     out_file = Path(out_dir + sample + "_hisat2.gtf")
@@ -92,7 +98,10 @@ def stringtie(sample, out_dir, annotation):
     return out_file
 
 def delete_temp_file(del_file):
-    """
+    """Function to delete files after usage
+
+    :param del_file: path, the path to the file to be deleted after use
+    :return: None
     """
     p = Path(del_file)
     if p.exists():
@@ -101,12 +110,59 @@ def delete_temp_file(del_file):
 
 def main():
     """Main function of this script"""
-    sample_list = ["SRR8692588"] # test condition salt 3h
+    sample_list = [
+# NaCL
+# 3h
+"SRR8692588",
+"SRR8692641",
+"SRR8692642",
+# 6h
+"SRR8692587",
+"SRR8692589",
+"SRR8692590",
+# 12 h
+"SRR8692579",
+"SRR8692594",
+"SRR8692644",
+# 24 h
+"SRR8692593",
+"SRR8692616",
+"SRR8692617",
+# 72 h
+"SRR8692627",
+"SRR8692611",
+"SRR8692645",
 
+# Mock
+# 0 h
+"SRR8692623",
+"SRR8692624",
+"SRR8692625",
+# 3 h
+"SRR8692620",
+"SRR8692621",
+"SRR8692622",
+# 6 h
+"SRR8692580",
+"SRR8692618",
+"SRR8692619",
+# 12 h
+"SRR8692599",
+"SRR8692600",
+"SRR8692629",
+# 24 h
+"SRR8692596",
+"SRR8692601",
+"SRR8692602",
+# 72 h
+"SRR8692595",
+"SRR8692597",
+"SRR8692598",
+]
     # Specify directories
     data_dir = "/mnt/local_scratch/BIF30806/project/data/GSE132824/"
     genome_dir = "/mnt/local_scratch/BIF30806/project/genome/PLAZA/"
-    out_dir = "/lustre/BIF/nobackup/BIF30806/multi_seq/python_hisat_test/"
+    out_dir = "/lustre/BIF/nobackup/BIF30806/multi_seq/mapping_output/"
 
     # Specify annotation + HISAT2 index
     annotation_gz = "annotation.all_transcripts.all_features.can.gff3.gz"
@@ -135,17 +191,20 @@ def main():
         # If not BAM or SAM, run pipeline
         # First check whether unzipped .fastq files exist
         if not r1.exists() or not r2.exists():
+            print(f"Unzipping fastq files for {sample}")
             r1, r2 = unzip_fastq(sample, data_dir, out_dir)
-        # HISAT2
+        # Run HISAT2
+        print(f"Running HISAT2 for {sample}")
         sam_file = hisat2(sample, r1, r2, hisat_index_prefix, out_dir)
         # SAM to BAM
+        print(f"Converting SAM to BAM")
         sam_to_bam(sample, out_dir)
         # Delete FASTQ and SAM, are not needed anymore
         delete_temp_file(r1)
         delete_temp_file(r2)
         delete_temp_file(sam_file)
 
-        # Run StringTie
+        # Run StringTie # Function not used
         #stringtie(sample, out_dir, annotation_file)
 
 if __name__ == "__main__":
