@@ -172,15 +172,22 @@ def main():
 
     # Loop over all the samples
     for sample in sample_list:
+        gtf = Path(out_dir + f"{sample}_hisat2.gtf")
         bam = Path(out_dir + f"{sample}_hisat2.bam")
         sam = Path(out_dir + f"{sample}_hisat2.sam")
         r1 = Path(out_dir + f"{sample}_1.fastq")
         r2 = Path(out_dir + f"{sample}_2.fastq")
 
-        # If BAM exists, then done
-        if bam.exists():
-            print(f"Bam is already present for {sample}")
+        # If GTF and BAM exist, then done
+        if gtf.exists() and bam.exists():
+            print(f"GTF and BAM already present for {sample}, skipping.")
             continue
+
+        # If only GTF exists, need BAM still
+        skip_stringtie = False
+        if gtf.exists():
+            print(f"GTF is already present for {sample}")
+            skip_stringtie = True
         # If SAM exists then convert to BAM
         if sam.exists():
             print(f"SAM for {sample} is already present, converting to BAM")
@@ -202,9 +209,9 @@ def main():
         delete_temp_file(r1)
         delete_temp_file(r2)
         delete_temp_file(sam_file)
-
-        # Run StringTie # Function not used
-        #stringtie(sample, out_dir, annotation_file)
+        # Run StringTie if GTF not present
+        if not skip_stringtie:
+            stringtie(sample, out_dir, annotation_file)
 
 if __name__ == "__main__":
     main()
