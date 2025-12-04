@@ -91,9 +91,8 @@ def stringtie(sample, out_dir, annotation):
     out_file = Path(out_dir + sample + "_hisat2.gtf")
 
     # Run StringTie
-    cmd = (f"stringtie -G {annotation} -o {out_file} -l {sample} {bam}")
-    args = cmd.split()
-    run(args, shell=True, check=True, stdout=DEVNULL, stderr=DEVNULL)
+    cmd = f"stringtie {bam} -G {annotation} -o {out_file} -e"
+    run(cmd, shell=True, check=True)
     return out_file
 
 def delete_temp_file(del_file):
@@ -184,9 +183,14 @@ def main():
             continue
 
         # If only GTF exists, need BAM still
+        if bam.exists() and not gtf.exists():
+            print(f"BAM exists for {sample} but no GTF, running stringtie.")
+            stringtie(sample, out_dir, annotation_file)
+            continue
+
         skip_stringtie = False
         if gtf.exists():
-            print(f"GTF is already present for {sample}")
+            print(f"GTF is already present for {sample}, but BAM missing")
             skip_stringtie = True
         # If SAM exists then convert to BAM
         if sam.exists():
