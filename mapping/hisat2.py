@@ -95,6 +95,16 @@ def stringtie(sample, out_dir, annotation):
     run(cmd, shell=True, check=True)
     return out_file
 
+def merge_gtf(merged_gtf_path, annotation_path, out_dir):
+    print("Merging into a single GTF file")
+    # Make .txt file with all GTF names
+    cmd = f"ls {out_dir}/SRR*_hisat2.gtf > mergelist.txt"
+    run(cmd, shell=True, check=True)
+
+    cmd = f"stringtie --merge -G {annotation_path} -o {merged_gtf_path} mergelist.txt"
+    run(cmd, shell=True, check=True)
+
+
 def delete_temp_file(del_file):
     """Function to delete files after usage
 
@@ -166,6 +176,10 @@ def main():
     annotation_gz = "annotation.all_transcripts.all_features.can.gff3.gz"
     hisat_index_prefix = genome_dir + "can_all_scaffolds" # index files
 
+    # Specify merged GTF file
+    merged_gtf = "merged_stringtie.gtf"
+    merged_gtf_path = Path(out_dir + merged_gtf)
+
     # Unzip annotation file, needed for each sample
     annotation_file = unzip_annotation(genome_dir, out_dir, annotation_gz)
 
@@ -216,6 +230,11 @@ def main():
         # Run StringTie if GTF not present
         if not skip_stringtie:
             stringtie(sample, out_dir, annotation_file)
+
+    # Check merged GTF file
+    if not merged_gtf_path.exists():
+        print("Merging GTF file")
+        merge_gtf(merged_gtf_path, annotation_file, out_dir)
 
 if __name__ == "__main__":
     main()
