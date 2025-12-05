@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Script to blahblahbalh .... fill in later
-Author:
+Script to map GO terms to genes and do a Fisher exact test to find GO terms
+which are significantly enriched
+Author: Demian Fluit and Laurens van den Heuvel
 
 Usage: python3 ge_entrich.py
 """
