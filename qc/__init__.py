@@ -114,3 +114,5 @@ def run_qc(metadata_csv: str, fastq_dir: str, fastqc_out: str, multiqc_out: str)
     run_multiqc(fastqc_out, multiqc_out)
 
     print("\n✅ QC pipeline stage completed successfully.")
+
+    return df
