@@ -104,6 +104,63 @@ def merge_gtf(merged_gtf_path, annotation_path, out_dir):
     cmd = f"stringtie --merge -G {annotation_path} -o {merged_gtf_path} mergelist.txt"
     run(cmd, shell=True, check=True)
 
+def refine_combined_gtf(merged_gtf_path, output_gtf_path):
+    """Function to refine the merged GTF file to use correct gene names.
+
+    :param merged_gtf_path: path, path to the merged GTF file
+    :param output_gtf_path: path, path to the output GTF file
+    :return: path to the output GTF file
+
+    After merging all GTF files, some genes have names starting with MSTRG,
+    but have a reference gene ID. These MSTRG names are likely given due to
+    slight differences between the found genes and genes in the annotated file.
+    This function replaces these MSTRG names with the corresponding reference
+    gene ID for correct downstream analysis.
+
+    Note: part of the function was written with help from ChatGPT. Changes
+    were made and the output was checked for correctness.
+    """
+    with open(merged_gtf_path, "r") as in_file, open(output_gtf_path,
+                                                     "w") as out_file:
+        for line in in_file:
+            # Do no use header lines
+            if line.startswith("#"):
+                out_file.write(line)  # Directly write to new line
+                continue
+
+            # Split lines
+            fields = line.strip().split("\t")
+            attr_str = fields[8]
+
+            attrs = {}
+            # Attribute string split
+            attribute_list = attr_str.strip().split(";")
+
+            # Loop over attributes
+            for attribute in attribute_list:
+                attribute = attribute.strip()
+                if attribute != "":  # Skip empty strings
+                    # Split the attribute into key and value
+                    parts = attribute.split(" ", 1)
+                    key = parts[0]  # Gene ID
+                    value = parts[1]  # All other parts of string
+                    # Store into attribute dictionary
+                    attrs[key] = value
+
+            # Make gene ID ref_gene_id if it starts with "MSTRG"
+            if "gene_id" in attrs and attrs["gene_id"].startswith('"MSTRG'):
+                if "ref_gene_id" in attrs:
+                    attrs["gene_id"] = attrs["ref_gene_id"]
+
+            # Build the attributes string for writing to file
+            # This part written with help of ChatGPT
+            new_attr_str = "; ".join(
+                f"{k} {v}" for k, v in attrs.items()) + ";"
+            fields[8] = new_attr_str
+
+            # Write the modified line to the output file
+            out_file.write("\t".join(fields) + "\n")
+    return output_gtf_path
 
 def delete_temp_file(del_file):
     """Function to delete files after usage
@@ -179,6 +236,8 @@ def main():
     # Specify merged GTF file
     merged_gtf = "merged_stringtie.gtf"
     merged_gtf_path = Path(out_dir + merged_gtf)
+    # Specify refined output_gtf_file
+    refined_gtf_path = Path(out_dir + "merged_stringtie_refined.gtf")
 
     # Unzip annotation file, needed for each sample
     annotation_file = unzip_annotation(genome_dir, out_dir, annotation_gz)
@@ -235,6 +294,10 @@ def main():
     if not merged_gtf_path.exists():
         print("Merging GTF file")
         merge_gtf(merged_gtf_path, annotation_file, out_dir)
+    # Check if refined merged GTF file exists
+    if not refined_gtf_path.exists():
+        print("Refining merged GTF file")
+        refine_combined_gtf(merged_gtf_path, refined_gtf_path)
 
 if __name__ == "__main__":
     main()
