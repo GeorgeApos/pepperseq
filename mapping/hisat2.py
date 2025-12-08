@@ -153,7 +153,6 @@ def refine_combined_gtf(merged_gtf_path, output_gtf_path):
                     attrs["gene_id"] = attrs["ref_gene_id"]
 
             # Build the attributes string for writing to file
-            # This part written with help of ChatGPT
             new_attr_str = "; ".join(
                 f"{k} {v}" for k, v in attrs.items()) + ";"
             fields[8] = new_attr_str
