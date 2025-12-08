@@ -58,8 +58,8 @@ def main():
     # Configuration
     # -------------------------------------------------------------
     metadata_csv = "data/GSE132824.csv"              # Input metadata file
-    fastq_dir = "/mnt/data/FASTQ/"             # Raw FASTQ directory
-    results_dir = "results/"                   # Root results folder
+    fastq_dir = "/mnt/local_scratch/BIF30806/project/data/GSE132824"             # Raw FASTQ directory
+    results_dir = "fastqc_results/"                   # Root results folder
 
     fastqc_out = os.path.join(results_dir, "fastqc/")
     multiqc_out = os.path.join(results_dir, "multiqc/")
