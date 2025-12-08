@@ -35,12 +35,26 @@ def run_star():
                 subprocess.run(cmd, shell=True, check=True)
                 print('Succes')
 
-def run_star_pipeline(**kwargs):
+def run_star_pipeline(samples, fastqs, output_dir, **kwargs):
     """
-    Wrapper for STAR mapping pipeline.
+    Wrapper to run STAR mapping on QC-filtered samples.
+    Automatically writes samples.tsv in STAR format.
     """
-    print("Running STAR pipeline...")
-    run_star()   # calls original run_star()
+
+    Path("output").mkdir(exist_ok=True)
+    Path("index").mkdir(exist_ok=True)
+
+    # Write samples.tsv for STAR
+    with open("samples.tsv", "w") as tsv:
+        for sample, (r1, r2) in fastqs.items():
+            tsv.write(f"{r1}\t{r2}\t{sample}\n")
+
+    print("\n📄 samples.tsv generated for STAR:")
+    print("    →", Path("samples.tsv").resolve())
+
+    # Call original STAR function
+    run_star()
+
 
 if __name__ == "__main__":
     run_star()

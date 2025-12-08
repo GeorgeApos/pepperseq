@@ -137,7 +137,7 @@ def find_fastq_files(sample_id, fastq_dir):
         print(f"Warning: FASTQs missing for {sample_id}")
         return None, None
 
-    return forward[0], reverse[0]
+    return str(forward[0]), str(reverse[0])
 
 def run_fastqc(fwd, rev, fastqc_dir):
     """

@@ -17,7 +17,7 @@ from .hisat2 import run_hisat2_pipeline
 from .star import run_star_pipeline
 
 
-def run_mapping(method: str, **kwargs):
+def run_mapping(method, **kwargs):
     """
     Run the selected mapping method.
 
@@ -34,15 +34,12 @@ def run_mapping(method: str, **kwargs):
     method = method.lower()
 
     if method == "hisat2":
-        print("\n🔧 Mapping using HISAT2...")
+        print("\n📌 Running HISAT2 mapping...")
         return run_hisat2_pipeline(**kwargs)
 
     elif method == "star":
-        print("\n🔧 Mapping using STAR...")
+        print("\n📌 Running STAR mapping...")
         return run_star_pipeline(**kwargs)
 
     else:
-        raise ValueError(
-            f"Unknown mapping method '{method}'. "
-            "Choose either 'hisat2' or 'star'."
-        )
+        raise ValueError("Unknown mapping method: choose hisat2 or star")

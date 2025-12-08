@@ -39,6 +39,10 @@ from pathlib import Path
 from mapping import run_mapping
 from qc import run_qc
 
+from qc.csv_filtering import find_fastq_files, filtering
+from mapping import run_mapping
+
+
 
 def ensure_dir(path: str):
     """Create directory if it doesn't exist."""
@@ -76,6 +80,18 @@ def main():
         multiqc_out=multiqc_out
     )
 
+    df = filtering(metadata_csv)
+    sample_ids = df["sample_id"].tolist()
+
+    sample_fastqs = {}
+
+    for sid in sample_ids:
+        fwd, rev = find_fastq_files(sid, fastq_dir)
+        if fwd and rev:
+            sample_fastqs[sid] = (str(fwd), str(rev))
+        else:
+            print(f"⚠️ Missing FASTQ files for {sid}, skipping.")
+
     print("\n🎉 QC stage completed successfully.")
 
     # -------------------------------------------------------------
@@ -94,7 +110,12 @@ def main():
     else:
         raise ValueError("Invalid mapper selection")
 
-    run_mapping(method=mapper)
+    run_mapping(
+        method=mapper,
+        samples=sample_ids,
+        fastqs=sample_fastqs, 
+        output_dir="mapping_output/"
+    )
 
     print("\n🎉 Mapping stage completed.")
 

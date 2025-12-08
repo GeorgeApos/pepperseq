@@ -172,13 +172,33 @@ def delete_temp_file(del_file):
         print(f"Deleting {p}")
         p.unlink() # Deletes the file
 
-def run_hisat2_pipeline(**kwargs):
+def run_hisat2_pipeline(samples, fastqs, output_dir, **kwargs):
     """
-    Wrapper for HISAT2 pipeline (original script).
-    Accepts kwargs for future configuration, but currently uses the default script.
+    Wrapper to run HISAT2 on the filtered sample list from QC.
+    Uses fastqs[sample] to get (r1, r2).
     """
-    print("Running HISAT2 pipeline...")
-    main()   # calls the original script’s main()
+
+    # Ensure output directory exists
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+    # HISAT2 parameters
+    genome_dir = "/mnt/local_scratch/BIF30806/project/genome/PLAZA/"
+    hisat_index_prefix = genome_dir + "can_all_scaffolds"
+
+    # Annotation
+    annotation_gz = "annotation.all_transcripts.all_features.can.gff3.gz"
+    annotation_file = unzip_annotation(genome_dir, output_dir, annotation_gz)
+
+    for sample in samples:
+        r1, r2 = fastqs[sample]
+
+        print(f"\n⚙️ Running HISAT2 for {sample}")
+
+        # Normal pipeline flow
+        sam = hisat2(sample, r1, r2, hisat_index_prefix, output_dir)
+        bam = sam_to_bam(sample, output_dir)
+        stringtie(sample, output_dir, annotation_file)
+
 
 
 def main():
