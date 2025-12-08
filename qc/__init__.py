@@ -115,4 +115,8 @@ def run_qc(metadata_csv: str, fastq_dir: str, fastqc_out: str, multiqc_out: str)
 
     print("\n✅ QC pipeline stage completed successfully.")
 
-    return df
+    # Save filtered metadata to disk
+    metadata_out = "samples.csv"
+    df.to_csv(metadata_out, sep="\t", index=False)
+
+    return df, metadata_out

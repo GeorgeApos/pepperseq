@@ -36,6 +36,7 @@ Author:
 import os
 from pathlib import Path
 from count import run_counting
+from dea import run_dea_pydeseq
 
 from mapping import run_mapping
 from qc import run_qc
@@ -60,7 +61,8 @@ def main():
     # -----------------------------
     # Step 1: QC
     # -----------------------------
-    df = run_qc(
+
+    df, metadata_csv_filtered = run_qc(
         metadata_csv=metadata_csv,
         fastq_dir=fastq_dir,
         fastqc_out=results_dir,
@@ -145,6 +147,41 @@ def main():
         )
 
     print("\n🎉 Counting stage completed.")
+
+    # -------------------------------------------------------------
+    # Step 4: Differential Expression (PyDESeq2)
+    # -------------------------------------------------------------
+    print("\n🔧 Stage 4/6: DESeq2 (PyDESeq2)")
+
+    # Choose which counts file to use
+    # Since you currently generate:
+    #    results/counts/<sample>/counts.txt
+    # we will use the FIRST sample
+    if len(valid_samples) == 0:
+        raise RuntimeError("❌ No valid samples available for DESeq2.")
+
+    first_sample = valid_samples[0]
+    count_file = f"results/counts/{first_sample}/counts.txt"
+
+    if not os.path.exists(count_file):
+        raise RuntimeError(f"❌ Count file not found: {count_file}")
+
+    print(f"📄 Using count matrix from sample: {first_sample}")
+    print(f"➡️ Count file: {count_file}")
+
+    dea_output = "results/dea_pydeseq/"
+    os.makedirs(dea_output, exist_ok=True)
+
+    results_file = run_dea_pydeseq(
+        count_file=count_file,
+        metadata_csv=metadata_csv_filtered,
+        output_dir=dea_output
+    )
+
+    if results_file:
+        print(f"\n🎉 DESeq2 results saved at: {results_file}")
+    else:
+        print("❌ DESeq2 failed. Check logs.")
 
     print("==============================")
     print("  RNA-seq PIPELINE FINISHED")

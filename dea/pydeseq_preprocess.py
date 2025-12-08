@@ -17,9 +17,17 @@ def preprocess_for_pydeseq(counts_file, metadata_file, output_dir):
 
     count_matrix = count_matrix.astype(int)
 
-    metadata = pd.read_csv(metadata_file)
+    metadata = pd.read_csv(metadata_file, sep="\t")
+
+    # Rename sample_id → sample for PyDESeq2
+    metadata = metadata.rename(columns={"sample_id": "sample"})
     metadata = metadata.set_index("sample")
 
+    # condition = treatment
+    if "condition" not in metadata.columns:
+        metadata["condition"] = metadata["treatment"]
+
+    # Ensure order matches count matrix
     metadata = metadata.loc[count_matrix.columns]
 
     return count_matrix, metadata
