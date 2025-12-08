@@ -174,158 +174,96 @@ def delete_temp_file(del_file):
 
 def run_hisat2_pipeline(samples, fastqs, output_dir, **kwargs):
     """
-    Wrapper to run HISAT2 on the filtered sample list from QC.
-    Uses fastqs[sample] to get (r1, r2).
+    Pipeline wrapper for HISAT2 mapping.
+    Uses sample IDs and FASTQ paths produced by QC.
+
+    Parameters
+    ----------
+    samples : list
+        List of sample IDs (e.g., ["SRR8692579", "SRR8692580"]).
+
+    fastqs : dict
+        Dictionary mapping sample → (fastq_r1, fastq_r2)
+
+        Example:
+        {
+            "SRR8692579": ("/path/R1.fastq.gz", "/path/R2.fastq.gz"),
+            ...
+        }
+
+    output_dir : str
+        Directory where mapping output will be written.
     """
 
     # Ensure output directory exists
-    Path(output_dir).mkdir(parents=True, exist_ok=True)
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
-    # HISAT2 parameters
+    # HISAT2 index and annotation
     genome_dir = "/mnt/local_scratch/BIF30806/project/genome/PLAZA/"
     hisat_index_prefix = genome_dir + "can_all_scaffolds"
-
-    # Annotation
     annotation_gz = "annotation.all_transcripts.all_features.can.gff3.gz"
+
+    # Unzip annotation once
     annotation_file = unzip_annotation(genome_dir, output_dir, annotation_gz)
 
     for sample in samples:
+        print(f"\n===== Processing sample {sample} =====")
+
+        # FASTQ paths from QC
         r1, r2 = fastqs[sample]
 
-        print(f"\n⚙️ Running HISAT2 for {sample}")
+        # Expected output file paths
+        sam_path = out_dir / f"{sample}_hisat2.sam"
+        bam_path = out_dir / f"{sample}_hisat2.bam"
+        gtf_path = out_dir / f"{sample}_hisat2.gtf"
 
-        # Normal pipeline flow
-        sam = hisat2(sample, r1, r2, hisat_index_prefix, output_dir)
-        bam = sam_to_bam(sample, output_dir)
-        stringtie(sample, output_dir, annotation_file)
+        # --------------------------------------------
+        # SKIP LOGIC — exactly like original main()
+        # --------------------------------------------
 
-
-
-def main():
-    """Main function of this script"""
-    sample_list = [
-# NaCL
-# 3h
-"SRR8692588",
-"SRR8692641",
-"SRR8692642",
-# 6h
-"SRR8692587",
-"SRR8692589",
-"SRR8692590",
-# 12 h
-"SRR8692579",
-"SRR8692594",
-"SRR8692644",
-# 24 h
-"SRR8692593",
-"SRR8692616",
-"SRR8692617",
-# 72 h
-"SRR8692627",
-"SRR8692611",
-"SRR8692645",
-
-# Mock
-# 0 h
-"SRR8692623",
-"SRR8692624",
-"SRR8692625",
-# 3 h
-"SRR8692620",
-"SRR8692621",
-"SRR8692622",
-# 6 h
-"SRR8692580",
-"SRR8692618",
-"SRR8692619",
-# 12 h
-"SRR8692599",
-"SRR8692600",
-"SRR8692629",
-# 24 h
-"SRR8692596",
-"SRR8692601",
-"SRR8692602",
-# 72 h
-"SRR8692595",
-"SRR8692597",
-"SRR8692598",
-]
-    # Specify directories
-    data_dir = "/mnt/local_scratch/BIF30806/project/data/GSE132824/"
-    genome_dir = "/mnt/local_scratch/BIF30806/project/genome/PLAZA/"
-    out_dir = "/lustre/BIF/nobackup/BIF30806/multi_seq/mapping_output/"
-
-    # Specify annotation + HISAT2 index
-    annotation_gz = "annotation.all_transcripts.all_features.can.gff3.gz"
-    hisat_index_prefix = genome_dir + "can_all_scaffolds" # index files
-
-    # Specify merged GTF file
-    merged_gtf = "merged_stringtie.gtf"
-    merged_gtf_path = Path(out_dir + merged_gtf)
-    # Specify refined output_gtf_file
-    refined_gtf_path = Path(out_dir + "merged_stringtie_refined.gtf")
-
-    # Unzip annotation file, needed for each sample
-    annotation_file = unzip_annotation(genome_dir, out_dir, annotation_gz)
-
-    # Loop over all the samples
-    for sample in sample_list:
-        gtf = Path(out_dir + f"{sample}_hisat2.gtf")
-        bam = Path(out_dir + f"{sample}_hisat2.bam")
-        sam = Path(out_dir + f"{sample}_hisat2.sam")
-        r1 = Path(out_dir + f"{sample}_1.fastq")
-        r2 = Path(out_dir + f"{sample}_2.fastq")
-
-        # If GTF and BAM exist, then done
-        if gtf.exists() and bam.exists():
-            print(f"GTF and BAM already present for {sample}, skipping.")
+        # If GTF AND BAM exist → completely done
+        if gtf_path.exists() and bam_path.exists():
+            print(f"✔ {sample}: GTF and BAM already exist. Skipping.")
             continue
 
-        # If only GTF exists, need BAM still
-        if bam.exists() and not gtf.exists():
-            print(f"BAM exists for {sample} but no GTF, running stringtie.")
-            stringtie(sample, out_dir, annotation_file)
+        # If BAM exists but no GTF → run StringTie only
+        if bam_path.exists() and not gtf_path.exists():
+            print(f"✔ {sample}: BAM exists, running StringTie.")
+            stringtie(sample, output_dir, annotation_file)
             continue
 
+        # If GTF exists but BAM missing, mark skip
         skip_stringtie = False
-        if gtf.exists():
-            print(f"GTF is already present for {sample}, but BAM missing")
+        if gtf_path.exists():
+            print(f"✔ {sample}: GTF exists but BAM missing → will skip StringTie.")
             skip_stringtie = True
-        # If SAM exists then convert to BAM
-        if sam.exists():
-            print(f"SAM for {sample} is already present, converting to BAM")
-            sam_to_bam(sample, out_dir)
-            # delete sam
+
+        # If SAM exists → convert to BAM
+        if sam_path.exists():
+            print(f"✔ {sample}: SAM exists, converting to BAM.")
+            sam_to_bam(sample, output_dir)
             continue
-        # If not BAM or SAM, run pipeline
-        # First check whether unzipped .fastq files exist
-        if not r1.exists() or not r2.exists():
-            print(f"Unzipping fastq files for {sample}")
-            r1, r2 = unzip_fastq(sample, data_dir, out_dir)
-        # Run HISAT2
-        print(f"Running HISAT2 for {sample}")
-        sam_file = hisat2(sample, r1, r2, hisat_index_prefix, out_dir)
-        # SAM to BAM
-        print(f"Converting SAM to BAM")
-        sam_to_bam(sample, out_dir)
-        # Delete FASTQ and SAM, are not needed anymore
-        delete_temp_file(r1)
-        delete_temp_file(r2)
+
+        # --------------------------------------------
+        # RUN HISAT2 (no unzipping, QC gives FASTQs)
+        # --------------------------------------------
+        print(f"🚀 Running HISAT2 for {sample}")
+        sam_file = hisat2(sample, r1, r2, hisat_index_prefix, output_dir)
+
+        print("🔄 Converting SAM → BAM")
+        sam_to_bam(sample, output_dir)
+
+        # Remove temporary FASTQ and SAM files (optional)
+        # Only delete SAM:
         delete_temp_file(sam_file)
-        # Run StringTie if GTF not present
+
+        # --------------------------------------------
+        # RUN STRINGTIE
+        # --------------------------------------------
         if not skip_stringtie:
-            stringtie(sample, out_dir, annotation_file)
+            print(f"🎼 Running StringTie for {sample}")
+            stringtie(sample, output_dir, annotation_file)
 
-    # Check merged GTF file
-    if not merged_gtf_path.exists():
-        print("Merging GTF file")
-        merge_gtf(merged_gtf_path, annotation_file, out_dir)
-    # Check if refined merged GTF file exists
-    if not refined_gtf_path.exists():
-        print("Refining merged GTF file")
-        refine_combined_gtf(merged_gtf_path, refined_gtf_path)
+    print("\n🎉 HISAT2 mapping finished for all samples.")
 
-if __name__ == "__main__":
-    main()

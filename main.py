@@ -103,7 +103,7 @@ def main():
 
     run_mapping(
         method=mapper,
-        samples=sample_ids,
+        samples=valid_samples,
         fastqs=sample_fastqs,
         output_dir="mapping_output/"
     )
