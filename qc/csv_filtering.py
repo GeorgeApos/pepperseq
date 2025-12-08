@@ -1,10 +1,4 @@
 #!usr/bin/env python3
-import csv
-
-import pandas as pd
-from subprocess import run
-from pathlib import Path
-from sys import argv
 """
 Simple RNA-seq preprocessing pipeline: filter samples, find FASTQ files, run FastQC,
 and summarize results with MultiQC.
@@ -29,6 +23,15 @@ Notes:
 
 Author: Elif Ozdogan
 """
+
+
+import csv
+
+import pandas as pd
+from subprocess import run
+from pathlib import Path
+from sys import argv
+
 
 def filtering(fastqccsv):
     """
@@ -117,14 +120,14 @@ def filtering(fastqccsv):
     return df
 
 def find_fastq_files(sample_id, fastq_dir):
-    '''
+    """
 
     This funciton finds the directory of where the fastq files reside in
 
     :param sample_id: dataframe containing all sample names
     :param fastq_dir:  directory where all the fastq files are
     :return: list of forward sample_id and reverse sample id
-    '''
+    """
     fastq_dir = Path(fastq_dir)
 
     forward = list(fastq_dir.rglob(f"{sample_id}_1*.fastq.gz*"))
@@ -137,7 +140,7 @@ def find_fastq_files(sample_id, fastq_dir):
     return forward[0], reverse[0]
 
 def run_fastqc(fwd, rev, fastqc_dir):
-    '''
+    """
 
     this function runs fastqc on all forward and reverse samples and output this
     in the specified directory
@@ -146,7 +149,7 @@ def run_fastqc(fwd, rev, fastqc_dir):
     :param rev: list of reverse smaple_id
     :param fastqc_dir: output directory where all fastqc files should go
     :return: fastqc files
-    '''
+    """
     out_dir = Path(fastqc_dir)
     out_dir.mkdir(exist_ok=True, parents=True)
 
@@ -169,14 +172,14 @@ def run_fastqc(fwd, rev, fastqc_dir):
 
 
 def run_multiqc(fastqc_dir, outmulti_dir):
-    '''
+    """
 
     this function runs the tool multiqc on multiple fastqc files
 
     :param fastqc_dir: directory where all the fastqc files are
     :param outmulti_dir: directory where the multiqc output should go
     :return: mulitqc result
-    '''
+    """
     print("\nRunning MultiQC...")
     out_dir = Path(outmulti_dir)
     out_dir.mkdir(exist_ok=True, parents=True)
@@ -188,37 +191,6 @@ def run_multiqc(fastqc_dir, outmulti_dir):
         str(out_dir)
     ])
 
-
-
-def main():
-    '''
-
-    main function of this script
-
-    '''
-
-    fastqccsv = argv[1]
-    fastq_dir = argv[2]
-    fastqc_dir = argv[3]
-    outmulti_dir = argv[4]
-
-    df = filtering(fastqccsv)
-
-    for sid in df["sample_id"]:
-        print(f"\nProcessing sample: {sid}")
-
-        fwd, rev = find_fastq_files(sid, fastq_dir)
-
-        if fwd is None or rev is None:
-            print(f"⚠️ Skipping {sid}: missing FASTQ files")
-            continue
-
-        run_fastqc(fwd, rev, fastqc_dir)
-
-    run_multiqc(fastqc_dir, outmulti_dir)
-
-if __name__ == "__main__":
-    main()
 
 
 
