@@ -67,7 +67,7 @@ Author
 from pathlib import Path
 
 # Import all implemented QC functions from the existing script
-from csv_filtering import (
+from .csv_filtering import (
     filtering,
     find_fastq_files,
     run_fastqc,
