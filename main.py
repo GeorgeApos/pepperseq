@@ -35,6 +35,8 @@ Author:
 
 import os
 from pathlib import Path
+
+from mapping import run_mapping
 from qc import run_qc
 
 
@@ -76,7 +78,25 @@ def main():
 
     print("\n🎉 QC stage completed successfully.")
 
+    # -------------------------------------------------------------
+    # Step 2: Mapping stage
+    # -------------------------------------------------------------
+    print("\n🧭 Choose a mapping method:")
+    print("1 = HISAT2")
+    print("2 = STAR")
 
+    choice = input("Enter choice (1 or 2): ").strip()
+
+    if choice == "1":
+        mapper = "hisat2"
+    elif choice == "2":
+        mapper = "star"
+    else:
+        raise ValueError("Invalid mapper selection")
+
+    run_mapping(method=mapper)
+
+    print("\n🎉 Mapping stage completed.")
 
     print("==============================")
     print("  RNA-seq PIPELINE FINISHED")

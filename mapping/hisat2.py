@@ -172,6 +172,15 @@ def delete_temp_file(del_file):
         print(f"Deleting {p}")
         p.unlink() # Deletes the file
 
+def run_hisat2_pipeline(**kwargs):
+    """
+    Wrapper for HISAT2 pipeline (original script).
+    Accepts kwargs for future configuration, but currently uses the default script.
+    """
+    print("Running HISAT2 pipeline...")
+    main()   # calls the original script’s main()
+
+
 def main():
     """Main function of this script"""
     sample_list = [

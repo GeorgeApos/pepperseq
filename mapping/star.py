@@ -35,5 +35,12 @@ def run_star():
                 subprocess.run(cmd, shell=True, check=True)
                 print('Succes')
 
+def run_star_pipeline(**kwargs):
+    """
+    Wrapper for STAR mapping pipeline.
+    """
+    print("Running STAR pipeline...")
+    run_star()   # calls original run_star()
+
 if __name__ == "__main__":
     run_star()
