@@ -37,6 +37,7 @@ import os
 from pathlib import Path
 from count import run_counting
 from dea import run_dea_pydeseq
+from enrichment import run_go_enrichment
 
 from mapping import run_mapping
 from qc import run_qc
@@ -153,6 +154,8 @@ def main():
     # -------------------------------------------------------------
     print("\n🔧 Stage 4/6: DESeq2 (PyDESeq2)")
 
+    # TODO: how to handle multiple samples' counts?
+
     # Choose which counts file to use
     # Since you currently generate:
     #    results/counts/<sample>/counts.txt
@@ -182,6 +185,32 @@ def main():
         print(f"\n🎉 DESeq2 results saved at: {results_file}")
     else:
         print("❌ DESeq2 failed. Check logs.")
+
+    # -------------------------------------------------------------
+    # Step 5: GO Enrichment
+    # -------------------------------------------------------------
+
+    print("\n🔧 Stage 5/6: GO Enrichment Analysis")
+
+    go_file = "data/go.can.csv"  # <-- adjust path to your GO annotation file
+    go_output = "results/go_enrichment/"
+    os.makedirs(go_output, exist_ok=True)
+
+    go_results, go_output_file = run_go_enrichment(
+        go_file=go_file,
+        deseq2_file=results_file,
+        output_dir=go_output
+    )
+
+    print(f"\n🎉 GO enrichment completed!")
+    print(f"📁 Results saved at: {go_output_file}")
+
+    # -------------------------------------------------------------
+    # Step 6: Pathway Enrichment (Not Implemented Yet)
+    # -------------------------------------------------------------
+    print("\n🔧 Stage 6/6: Pathway Enrichment Analysis")
+
+    print("⚠️ Pathway enrichment is not implemented yet.")
 
     print("==============================")
     print("  RNA-seq PIPELINE FINISHED")
