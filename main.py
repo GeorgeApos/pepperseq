@@ -44,11 +44,6 @@ from mapping import run_mapping
 
 
 
-def ensure_dir(path: str):
-    """Create directory if it doesn't exist."""
-    Path(path).mkdir(parents=True, exist_ok=True)
-
-
 def main():
     print("\n==============================")
     print("  RNA-seq PIPELINE START")
@@ -59,15 +54,7 @@ def main():
     # -------------------------------------------------------------
     metadata_csv = "data/GSE132824.csv"              # Input metadata file
     fastq_dir = "/mnt/local_scratch/BIF30806/project/data/GSE132824"             # Raw FASTQ directory
-    results_dir = "fastqc_results/"                   # Root results folder
-
-    fastqc_out = os.path.join(results_dir, "fastqc/")
-    multiqc_out = os.path.join(results_dir, "multiqc/")
-
-    # Make sure output directories exist
-    ensure_dir(results_dir)
-    ensure_dir(fastqc_out)
-    ensure_dir(multiqc_out)
+    results_dir = "/lustre/BIF/nobackup/BIF30806/multi_seq/FINAL/qc/fastqc_results"                   # Root results folder
 
     # -----------------------------
     # Step 1: QC
@@ -75,8 +62,8 @@ def main():
     df = run_qc(
         metadata_csv=metadata_csv,
         fastq_dir=fastq_dir,
-        fastqc_out=fastqc_out,
-        multiqc_out=multiqc_out
+        fastqc_out=results_dir,
+        multiqc_out=results_dir + "/multiqc_result"
     )
 
     sample_ids = df["sample_id"].tolist()
