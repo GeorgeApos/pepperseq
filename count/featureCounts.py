@@ -99,3 +99,7 @@ def run_featurecounts(bam_file, gtf, output_dir, threads=4):
         print(f"Command was: {' '.join(cmd)}")
         print(f"Error: {e}")
         sys.exit(1)
+
+
+def run_featurecounts_pipeline(**kwargs):
+    return run_featurecounts(**kwargs)

@@ -35,6 +35,7 @@ Author:
 
 import os
 from pathlib import Path
+from count import run_counting
 
 from mapping import run_mapping
 from qc import run_qc
@@ -109,6 +110,41 @@ def main():
     )
 
     print("\n🎉 Mapping stage completed.")
+
+    # -------------------------------------------------------------
+    # Step 3: Counting stage (FeatureCounts)
+    # -------------------------------------------------------------
+    print("\n🔧 Stage 3/6: FeatureCounts")
+
+    # Determine which annotation to use
+    if mapper == "hisat2":
+        # HISAT2 + StringTie output annotation
+        gtf_file = "mapping_output/merged_stringtie_refined.gtf"
+    else:
+        # STAR uses the raw GTF annotation
+        gtf_file = "annotation.all_transcripts.all_features.can.gff3"
+
+    # Count each BAM file individually
+    for sample in valid_samples:
+        if mapper == "hisat2":
+            bam_file = f"mapping_output/{sample}_hisat2.bam"
+        else:
+            bam_file = f"output/{sample}_Aligned.out.bam"
+
+        if not os.path.exists(bam_file):
+            print(f"⚠️ Missing BAM for {sample}, skipping FeatureCounts.")
+            continue
+
+        print(f"\n📄 Running FeatureCounts for {sample}...")
+
+        run_counting(
+            bam_file=bam_file,
+            gtf_file=gtf_file,
+            output_dir=f"results/counts/{sample}/",  # <-- separate folder per sample
+            threads=4
+        )
+
+    print("\n🎉 Counting stage completed.")
 
     print("==============================")
     print("  RNA-seq PIPELINE FINISHED")
