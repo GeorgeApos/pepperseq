@@ -206,17 +206,23 @@ def main():
     dea_output_root = "results/dea_pydeseq/"
     os.makedirs(dea_output_root, exist_ok=True)
 
-    # Timepoints to analyze
+    # Timepoints to analyze (hours)
     timepoints = ["3", "6", "12", "24", "72"]
+
+    # Keep track of which timepoints produced DE results
+    dea_results_by_tp = {}
 
     for tp in timepoints:
         print(f"\n⏱️ Running DESeq2 for timepoint: {tp}h")
 
-        # Subset samples for this timepoint
-        subset = metadata_df[metadata_df["time"] == int(tp)]["sample_id"].tolist()
+        # Subset samples for this timepoint and that are valid
+        subset = metadata_df[
+            (metadata_df["time_h"] == int(tp)) &
+            (metadata_df["sample_id"].isin(valid_samples))
+            ]["sample_id"].tolist()
 
         if len(subset) < 2:
-            print(f"⚠️ Not enough samples at {tp}h, skipping.")
+            print(f"⚠️ Not enough samples at {tp}h (found {len(subset)}), skipping.")
             continue
 
         output_dir = os.path.join(dea_output_root, f"{tp}h")
@@ -231,34 +237,40 @@ def main():
 
         if results_file:
             print(f"🎉 Timepoint {tp}h DESeq2 saved → {results_file}")
+            dea_results_by_tp[tp] = results_file
         else:
             print(f"❌ DESeq2 failed for {tp}h")
 
     # -------------------------------------------------------------
-    # Step 5: GO Enrichment
+    # Step 5: GO Enrichment (per timepoint)
     # -------------------------------------------------------------
+    print("\n🔧 Stage 5/6: GO Enrichment Analysis (per timepoint)")
 
-    print("\n🔧 Stage 5/6: GO Enrichment Analysis")
+    go_file = "data/go.can.csv"  # adjust if needed
+    go_output_root = "results/go_enrichment/"
+    os.makedirs(go_output_root, exist_ok=True)
 
-    go_file = "data/go.can.csv"  # <-- adjust path to your GO annotation file
-    go_output = "results/go_enrichment/"
-    os.makedirs(go_output, exist_ok=True)
+    if not dea_results_by_tp:
+        print("⚠️ No DESeq2 results available for any timepoint. Skipping GO enrichment.")
+    else:
+        for tp, deseq2_file in dea_results_by_tp.items():
+            print(f"\n🔬 Running GO enrichment for {tp}h ...")
 
-    go_results, go_output_file = run_go_enrichment(
-        go_file=go_file,
-        deseq2_file=results_file,
-        output_dir=go_output
-    )
+            tp_go_output = os.path.join(go_output_root, f"{tp}h")
+            os.makedirs(tp_go_output, exist_ok=True)
 
-    print(f"\n🎉 GO enrichment completed!")
-    print(f"📁 Results saved at: {go_output_file}")
+            go_results, go_output_file = run_go_enrichment(
+                go_file=go_file,
+                deseq2_file=deseq2_file,
+                output_dir=tp_go_output
+            )
 
-    # -------------------------------------------------------------
-    # Step 6: Pathway Enrichment (Not Implemented Yet)
-    # -------------------------------------------------------------
-    print("\n🔧 Stage 6/6: Pathway Enrichment Analysis")
-
-    print("⚠️ Pathway enrichment is not implemented yet.")
+            print(f"🎉 GO enrichment for {tp}h completed!")
+            print(f"📁 Results saved at: {go_output_file}")
+    print(metadata_df.columns)
+    print(metadata_df[["sample_id", "treatment", "time"]].head())
+    print(metadata_df["time"].unique())
+    print(metadata_df["time_h"].value_counts())
 
     print("==============================")
     print("  RNA-seq PIPELINE FINISHED")
