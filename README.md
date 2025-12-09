@@ -1,96 +1,245 @@
-# groupproject_FINAL
+# RNA-seq Analysis Pipeline
+Quality Control → Mapping → Counting → Differential Expression → GO Enrichment
 
+This repository provides a modular, restart-safe RNA-seq analysis pipeline implemented fully in Python. It automates all major steps of a classical transcriptome analysis workflow up to differential expression (PyDESeq2) and Gene Ontology enrichment.
 
+The pipeline is designed for clarity, reproducibility, and HPC/WSL execution.
 
-## Getting started
+---
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Pipeline Stages
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### 1. Quality Control (QC)
+Location: qc/
 
-## Add your files
+Functions:
+- Filter metadata file (CSV)
+- Detect paired FASTQ files for each sample
+- Run FastQC on all valid FASTQ files
+- Run MultiQC to aggregate QC reports
+- Automatically skip already processed samples
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Outputs:
+- samples.csv (filtered)
+- FastQC reports
+- MultiQC summary
 
-```
-cd existing_repo
-git remote add origin https://git.wur.nl/apost005/groupproject_final.git
-git branch -M main
-git push -uf origin main
-```
+---
 
-## Integrate with your tools
+### 2. Read Mapping (HISAT2 or STAR)
+Location: mapping/
 
-- [ ] [Set up project integrations](https://git.wur.nl/apost005/groupproject_final/-/settings/integrations)
+User selects the aligner:
+1 = HISAT2
+2 = STAR
 
-## Collaborate with your team
+HISAT2 implementation:
+- Align paired-end reads
+- Convert SAM to BAM
+- Run StringTie to assemble transcripts
+- Produce per-sample GTF files
+- Merge and refine all StringTie GTFs
+- Skip logic for already aligned samples
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+STAR implementation:
+- Align paired-end reads
+- Produce sorted BAM files
+- Skip completed samples
 
-## Test and Deploy
+Outputs (depending on method):
+- mapping_output/SRRxxxx_hisat2.bam
+- mapping_output/SRRxxxx_hisat2.gtf
+- mapping_output/merged_stringtie_refined.gtf
+or
+- mapping_output/SRRxxxx_Aligned.out.bam
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### 3. Gene Counting (featureCounts)
+Location: count/
 
-***
+Features:
+- Validates BAM and GTF input
+- Automatically detects paired-end BAMs
+- Runs featureCounts for each sample
+- Stores each result in its own folder
+- Skips samples with existing counts
 
-# Editing this README
+Output:
+results/counts/<sample>/counts.txt
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+---
 
-## Suggestions for a good README
+### 3.5 Combined Count Matrix
+The pipeline automatically merges all per-sample count tables into a single combined count matrix:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+results/counts/combined_counts.txt
 
-## Name
-Choose a self-explaining name for your project.
+This matrix is used for downstream DESeq2 analysis.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+---
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### 4. Differential Expression Analysis (PyDESeq2)
+Location: dea/
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Steps:
+- Convert featureCounts output into a DESeq2-ready count matrix
+- Subset samples per timepoint (3h, 6h, 12h, 24h, 72h)
+- Run DESeq2 model using PyDESeq2
+- Perform statistics for contrast: treatment = nacl vs mock
+- Skip timepoints that do not have enough samples
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Outputs:
+results/dea_pydeseq/<timepoint>/deseq2_results.csv
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+---
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### 5. GO Enrichment Analysis
+Location: enrichment/
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Uses:
+- ge_enrich.py
+- Fisher exact test per GO term
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Inputs:
+- GO annotation file
+- Per-timepoint DESeq2 results
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Outputs:
+results/go_enrichment/<timepoint>/go_enrichment.tsv
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+---
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## Project Structure
 
-## License
-For open source projects, say how it is licensed.
+project/
+    main.py
+    qc/
+        __init__.py
+        csv_filtering.py
+    mapping/
+        __init__.py
+        hisat2.py
+        star.py
+    count/
+        __init__.py
+        featureCounts.py
+    dea/
+        __init__.py
+        pydeseq_preprocess.py
+        pydeseq_run.py
+    enrichment/
+        __init__.py
+        ge_enrich.py
+    data/
+        GSE132824.csv
+        go.can.csv
+    results/
+        fastqc/
+        multiqc/
+        mapping_output/
+        counts/
+        dea_pydeseq/
+        go_enrichment/
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
-=======
-Group project final repository
+---
 
+## Running the Pipeline
+
+From the project root:
+
+python3 main.py
+
+The program will:
+- Run QC
+- Ask you to select HISAT2 or STAR
+- Run mapping
+- Count aligned reads
+- Build combined count matrix
+- Run DESeq2 for each timepoint
+- Run GO enrichment
+
+All steps include skip logic. If the pipeline crashes or is interrupted, re-running it will continue from completed steps.
+
+---
+
+## Requirements
+
+Python packages:
+- pandas
+- scipy
+- pydeseq2
+
+System tools:
+- FastQC
+- MultiQC
+- HISAT2
+- STAR
+- featureCounts (subread)
+- samtools
+
+---
+
+## Metadata Requirements
+
+The metadata CSV must contain at least the following columns:
+sample_id
+treatment
+time
+temperature
+
+Example:
+
+sample_id, treatment, temperature, time
+SRR8692579, nacl, 25, 12h
+SRR8692580, mock, 25, 6h
+
+Time values should contain an integer (e.g. 3h, 6h). The pipeline extracts numeric hours automatically.
+
+---
+
+## FASTQ Requirements
+
+FASTQ files must follow this naming pattern:
+
+<sample_id>_1.fastq.gz
+<sample_id>_2.fastq.gz
+
+---
+
+## Outputs Summary
+
+QC:
+- FastQC reports
+- MultiQC summary
+- samples.csv
+
+Mapping:
+- BAM files
+- GTF files (HISAT2)
+- merged refined GTF
+
+Counting:
+- Per-sample counts.txt
+- combined_counts.txt
+
+DESeq2:
+- deseq2_results.csv for each timepoint
+
+GO Enrichment:
+- go_enrichment.tsv for each timepoint
+
+---
+
+## Contributors
+
+This project was jointly developed by the following team members:
+
+- **George David Apostolidis** (@apost005)  
+- **Ilse Aalberts** (@aalbe031)  
+- **Demian Fluit** (@fluit016)  
+- **Laurens van den Heuvel** (@heuve094)  
+- **Elif Ozdogan** (@ozdog003)
+
+Wageningen University and Research
+Bioinformatics and Systems Biology
