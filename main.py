@@ -200,34 +200,40 @@ def main():
     count_file = combined_counts_file
 
     # -------------------------------------------------------------
-    # Step 4: Differential Expression (PyDESeq2)
+    # Step 4: Differential Expression per timepoint
     # -------------------------------------------------------------
-    print("\n🔧 Stage 4/6: DESeq2 (PyDESeq2)")
+    print("\n🔧 Stage 4/6: DESeq2 (timepoint-specific analysis)")
 
-    # count_file was set to combined_counts_file after merging
-    print(f"📄 Using combined count matrix for DESeq2:")
-    print(f"➡️ {count_file}")
+    dea_output_root = "results/dea_pydeseq/"
+    os.makedirs(dea_output_root, exist_ok=True)
 
-    # Sanity check
-    if not os.path.exists(count_file):
-        raise RuntimeError(f"❌ Combined count file not found: {count_file}")
+    # Timepoints to analyze
+    timepoints = ["3", "6", "12", "24", "72"]
 
-    if len(valid_samples) < 2:
-        raise RuntimeError("❌ Need at least 2 samples to run DESeq2.")
+    for tp in timepoints:
+        print(f"\n⏱️ Running DESeq2 for timepoint: {tp}h")
 
-    dea_output = "results/dea_pydeseq/"
-    os.makedirs(dea_output, exist_ok=True)
+        # Subset samples for this timepoint
+        subset = df[df["time"] == int(tp)]["sample_id"].tolist()
 
-    results_file = run_dea_pydeseq(
-        count_file=count_file,
-        metadata_csv=metadata_csv_filtered,
-        output_dir=dea_output
-    )
+        if len(subset) < 2:
+            print(f"⚠️ Not enough samples at {tp}h, skipping.")
+            continue
 
-    if results_file:
-        print(f"\n🎉 DESeq2 results saved at: {results_file}")
-    else:
-        print("❌ DESeq2 failed. Skipping subsequent enrichment analysis.")
+        output_dir = os.path.join(dea_output_root, f"{tp}h")
+        os.makedirs(output_dir, exist_ok=True)
+
+        results_file = run_dea_pydeseq(
+            count_file=count_file,
+            metadata_csv=metadata_csv_filtered,
+            output_dir=output_dir,
+            samples_to_keep=subset
+        )
+
+        if results_file:
+            print(f"🎉 Timepoint {tp}h DESeq2 saved → {results_file}")
+        else:
+            print(f"❌ DESeq2 failed for {tp}h")
 
     # -------------------------------------------------------------
     # Step 5: GO Enrichment
