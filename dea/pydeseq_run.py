@@ -70,7 +70,7 @@ def run_pydeseq(count_matrix, metadata, output_dir):
         return None
 
     # Contrast
-    contrast = ["condition", "stress", "control"]
+    contrast = ["condition", "nacl", "mock"]
 
     step(f"Calculating statistics with contrast {contrast} ...")
     try:
