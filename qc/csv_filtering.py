@@ -171,25 +171,64 @@ def run_fastqc(fwd, rev, fastqc_dir):
     run(["fastqc", "-o", str(out_dir), str(rev)])
 
 
+from pathlib import Path
+from subprocess import run
+
 def run_multiqc(fastqc_dir, outmulti_dir):
     """
-
-    this function runs the tool multiqc on multiple fastqc files
-
-    :param fastqc_dir: directory where all the fastqc files are
-    :param outmulti_dir: directory where the multiqc output should go
-    :return: mulitqc result
+    Run MultiQC only if needed:
+        - if MultiQC report doesn't exist
+        - OR if any FastQC result is newer than the existing MultiQC report
     """
-    print("\nRunning MultiQC...")
+
+    print("\n📊 Checking MultiQC status...")
+
+    fastqc_dir = Path(fastqc_dir)
     out_dir = Path(outmulti_dir)
     out_dir.mkdir(exist_ok=True, parents=True)
 
+    report_file = out_dir / "multiqc_report.html"
+
+    # -------------------------------------------------------------
+    # CASE 1 — MultiQC never run before
+    # -------------------------------------------------------------
+    if not report_file.exists():
+        print("➡️ MultiQC report not found — running MultiQC...")
+        return _run_multiqc_now(fastqc_dir, out_dir)
+
+    # -------------------------------------------------------------
+    # CASE 2 — MultiQC exists: check timestamps
+    # -------------------------------------------------------------
+    multiqc_mtime = report_file.stat().st_mtime
+
+    # Collect FastQC output files
+    fastqc_files = list(fastqc_dir.rglob("*"))
+
+    # If ANY FastQC output is newer → rerun MultiQC
+    for f in fastqc_files:
+        if f.is_file() and f.stat().st_mtime > multiqc_mtime:
+            print(f"🔄 New/updated FastQC file detected: {f.name}")
+            print("➡️ Re-running MultiQC...")
+            return _run_multiqc_now(fastqc_dir, out_dir)
+
+    # If nothing changed → skip
+    print("⏩ Skipping MultiQC — everything is up-to-date.")
+    return report_file
+
+
+def _run_multiqc_now(fastqc_dir, out_dir):
+    """Internal helper to run MultiQC."""
     run([
         "multiqc",
         str(fastqc_dir),
         "-o",
         str(out_dir)
-    ])
+    ], check=True)
+
+    report_file = out_dir / "multiqc_report.html"
+    print(f"🎉 MultiQC completed: {report_file}")
+    return report_file
+
 
 
 
