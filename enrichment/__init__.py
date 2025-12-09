@@ -8,12 +8,7 @@ Author: George David Apostolidis
 """
 
 import os
-from .ge_enrich import (
-    read_GO_file,
-    parse_deseq2,
-    count_GO_terms_by_sets,
-    fisher_test_all
-)
+from .ge_enrich import read_GO_file, parse_deseq2, count_GO_terms_by_sets
 
 
 def run_go_enrichment(go_file, deseq2_file, output_dir):
