@@ -204,13 +204,6 @@ def run_multiqc(fastqc_dir, outmulti_dir):
     # Collect FastQC output files
     fastqc_files = list(fastqc_dir.rglob("*"))
 
-    # If ANY FastQC output is newer → rerun MultiQC
-    for f in fastqc_files:
-        if f.is_file() and f.stat().st_mtime > multiqc_mtime:
-            print(f"🔄 New/updated FastQC file detected: {f.name}")
-            print("➡️ Re-running MultiQC...")
-            return _run_multiqc_now(fastqc_dir, out_dir)
-
     # If nothing changed → skip
     print("⏩ Skipping MultiQC — everything is up-to-date.")
     return report_file

@@ -10,7 +10,25 @@ def preprocess_for_pydeseq(counts_file, metadata_file, output_dir):
     df = pd.read_csv(counts_file, sep="\t", comment="#")
 
     remove = ["Geneid", "Chr", "Start", "End", "Strand", "Length"]
-    sample_cols = [c for c in df.columns if c not in remove]
+    sample_cols_raw = [c for c in df.columns if c not in remove]
+
+    def clean_name(x):
+        # Keep only SRRxxxxxxx patterns
+        base = os.path.basename(x)  # SRR8692579_hisat2.bam
+        no_ext = base.replace("_hisat2.bam", "") \
+            .replace("_hisat2.sam", "") \
+            .replace(".bam", "") \
+            .replace(".sam", "")
+        # Optionally strip FASTQ suffixes
+        no_ext = no_ext.replace("_1", "").replace("_2", "")
+        return no_ext
+
+    sample_cols_clean = [clean_name(c) for c in sample_cols_raw]
+
+    # Replace column names
+    df = df.rename(columns=dict(zip(sample_cols_raw, sample_cols_clean)))
+
+    sample_cols = sample_cols_clean
 
     count_matrix = df[["Geneid"] + sample_cols].copy()
     count_matrix = count_matrix.set_index("Geneid")
