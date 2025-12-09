@@ -63,14 +63,14 @@ def main():
     # Step 1: QC
     # -----------------------------
 
-    df, metadata_csv_filtered = run_qc(
+    metadata_df, metadata_csv_filtered = run_qc(
         metadata_csv=metadata_csv,
         fastq_dir=fastq_dir,
         fastqc_out=results_dir,
         multiqc_out=results_dir + "/multiqc_result"
     )
 
-    sample_ids = df["sample_id"].tolist()
+    sample_ids = metadata_df["sample_id"].tolist()
 
     # Build FASTQ dictionary
     sample_fastqs = {}
@@ -168,26 +168,25 @@ def main():
             missing.append(sample)
             continue
 
-        df = pd.read_csv(sample_count_file, sep="\t", comment="#")
+        count_file_df = pd.read_csv(sample_count_file, sep="\t", comment="#")
 
         # Keep Geneid + sample column
         gene_col = "Geneid"
-        sample_col = df.columns[-1]  # last column is the sample counts column
+        sample_col = count_file_df.columns[-1]  # CORRECT FIX
 
-        df = df[[gene_col, sample_col]].copy()
-        df = df.rename(columns={sample_col: sample})
+        df_sample = count_file_df[[gene_col, sample_col]].copy()
+        df_sample = df_sample.rename(columns={sample_col: sample})
 
-        dfs.append(df)
+        dfs.append(df_sample)
 
     if len(dfs) < 2:
         raise RuntimeError("❌ Need at least 2 samples for DESeq2.")
 
     print(f"➡ Merging {len(dfs)} samples into combined count matrix...")
 
-    # Merge all samples on Geneid
     combined = dfs[0]
-    for df in dfs[1:]:
-        combined = combined.merge(df, on="Geneid", how="outer")
+    for tmp in dfs[1:]:
+        combined = combined.merge(tmp, on="Geneid", how="outer")
 
     combined = combined.fillna(0)  # missing counts become 0
 
@@ -214,7 +213,7 @@ def main():
         print(f"\n⏱️ Running DESeq2 for timepoint: {tp}h")
 
         # Subset samples for this timepoint
-        subset = df[df["time"] == int(tp)]["sample_id"].tolist()
+        subset = metadata_df[metadata_df["time"] == int(tp)]["sample_id"].tolist()
 
         if len(subset) < 2:
             print(f"⚠️ Not enough samples at {tp}h, skipping.")
