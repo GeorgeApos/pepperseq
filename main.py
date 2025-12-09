@@ -70,6 +70,20 @@ def main():
         multiqc_out=results_dir + "/multiqc_result"
     )
 
+    # -------------------------------------------------------------
+    # Normalize time column → extract numeric hours into time_h
+    # -------------------------------------------------------------
+    metadata_df = metadata_df.copy()
+    metadata_df["time_h"] = (
+        metadata_df["time"]
+        .astype(str)
+        .str.extract(r"(\d+)", expand=False)
+        .astype(int)
+    )
+
+    print("\n📌 Extracted numeric time column (time_h):")
+    print(metadata_df[["sample_id", "time", "time_h"]].head())
+
     sample_ids = metadata_df["sample_id"].tolist()
 
     # Build FASTQ dictionary
@@ -170,9 +184,9 @@ def main():
 
         count_file_df = pd.read_csv(sample_count_file, sep="\t", comment="#")
 
-        # Keep Geneid + sample column
+        # Keep Geneid + the count column
         gene_col = "Geneid"
-        sample_col = count_file_df.columns[-1]  # CORRECT FIX
+        sample_col = count_file_df.columns[-1]  # ✔ CORRECT
 
         df_sample = count_file_df[[gene_col, sample_col]].copy()
         df_sample = df_sample.rename(columns={sample_col: sample})
@@ -185,8 +199,8 @@ def main():
     print(f"➡ Merging {len(dfs)} samples into combined count matrix...")
 
     combined = dfs[0]
-    for tmp in dfs[1:]:
-        combined = combined.merge(tmp, on="Geneid", how="outer")
+    for df_part in dfs[1:]:
+        combined = combined.merge(df_part, on="Geneid", how="outer")
 
     combined = combined.fillna(0)  # missing counts become 0
 
@@ -240,6 +254,10 @@ def main():
             dea_results_by_tp[tp] = results_file
         else:
             print(f"❌ DESeq2 failed for {tp}h")
+
+    if len(dea_results_by_tp) == 0:
+        print("⚠ No DESeq2 results for any timepoint. Skipping GO enrichment.")
+        return
 
     # -------------------------------------------------------------
     # Step 5: GO Enrichment (per timepoint)
