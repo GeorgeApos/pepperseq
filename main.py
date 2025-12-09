@@ -41,7 +41,7 @@ from enrichment import run_go_enrichment
 
 from mapping import run_mapping
 from qc import run_qc
-
+import pandas as pd
 from qc.csv_filtering import find_fastq_files, filtering
 from mapping import run_mapping
 
@@ -150,27 +150,70 @@ def main():
     print("\n🎉 Counting stage completed.")
 
     # -------------------------------------------------------------
+    # Step 3.5: Combine per-sample FeatureCounts into one matrix
+    # -------------------------------------------------------------
+    print("\n🔧 Stage 3.5/6: Combining per-sample counts for DESeq2")
+
+    combined_counts_dir = "results/counts/"
+    combined_counts_file = combined_counts_dir + "combined_counts.txt"
+
+    dfs = []
+    missing = []
+
+    for sample in valid_samples:
+        sample_count_file = f"results/counts/{sample}/counts.txt"
+
+        if not os.path.exists(sample_count_file):
+            print(f"⚠ Missing count file for {sample}, skipping.")
+            missing.append(sample)
+            continue
+
+        df = pd.read_csv(sample_count_file, sep="\t", comment="#")
+
+        # Keep Geneid + sample column
+        gene_col = "Geneid"
+        sample_col = df.columns[-1]  # last column is the sample counts column
+
+        df = df[[gene_col, sample_col]].copy()
+        df = df.rename(columns={sample_col: sample})
+
+        dfs.append(df)
+
+    if len(dfs) < 2:
+        raise RuntimeError("❌ Need at least 2 samples for DESeq2.")
+
+    print(f"➡ Merging {len(dfs)} samples into combined count matrix...")
+
+    # Merge all samples on Geneid
+    combined = dfs[0]
+    for df in dfs[1:]:
+        combined = combined.merge(df, on="Geneid", how="outer")
+
+    combined = combined.fillna(0)  # missing counts become 0
+
+    os.makedirs(combined_counts_dir, exist_ok=True)
+    combined.to_csv(combined_counts_file, sep="\t", index=False)
+
+    print(f"🎉 Combined count matrix written to: {combined_counts_file}")
+
+    # THIS is the correct file for preprocess_for_pydeseq
+    count_file = combined_counts_file
+
+    # -------------------------------------------------------------
     # Step 4: Differential Expression (PyDESeq2)
     # -------------------------------------------------------------
     print("\n🔧 Stage 4/6: DESeq2 (PyDESeq2)")
 
-    # TODO: how to handle multiple samples' counts?
+    # count_file was set to combined_counts_file after merging
+    print(f"📄 Using combined count matrix for DESeq2:")
+    print(f"➡️ {count_file}")
 
-    # Choose which counts file to use
-    # Since you currently generate:
-    #    results/counts/<sample>/counts.txt
-    # we will use the FIRST sample
-    if len(valid_samples) == 0:
-        raise RuntimeError("❌ No valid samples available for DESeq2.")
-
-    first_sample = valid_samples[0]
-    count_file = f"results/counts/{first_sample}/counts.txt"
-
+    # Sanity check
     if not os.path.exists(count_file):
-        raise RuntimeError(f"❌ Count file not found: {count_file}")
+        raise RuntimeError(f"❌ Combined count file not found: {count_file}")
 
-    print(f"📄 Using count matrix from sample: {first_sample}")
-    print(f"➡️ Count file: {count_file}")
+    if len(valid_samples) < 2:
+        raise RuntimeError("❌ Need at least 2 samples to run DESeq2.")
 
     dea_output = "results/dea_pydeseq/"
     os.makedirs(dea_output, exist_ok=True)
@@ -184,7 +227,7 @@ def main():
     if results_file:
         print(f"\n🎉 DESeq2 results saved at: {results_file}")
     else:
-        print("❌ DESeq2 failed. Check logs.")
+        print("❌ DESeq2 failed. Skipping subsequent enrichment analysis.")
 
     # -------------------------------------------------------------
     # Step 5: GO Enrichment
